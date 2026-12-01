@@ -18,17 +18,17 @@ jobs:
         with:
           persist-credentials: false
       - name: Validate JSON schema
-        uses: dsanders11/json-schema-validate-action@f04ef3bca791388d2bd9ff3a50b27d1b2572158e # v2.1.0
+        uses: dsanders11/json-schema-validate-action@84d2b7a85aed7c0c3323b764e6f10bfa59d5c17b # v2.2.0
         with:
           schema: json-schema
           files: evm-config.schema.json
       - name: Validate GitHub Actions workflows
-        uses: dsanders11/json-schema-validate-action@f04ef3bca791388d2bd9ff3a50b27d1b2572158e # v2.1.0
+        uses: dsanders11/json-schema-validate-action@84d2b7a85aed7c0c3323b764e6f10bfa59d5c17b # v2.2.0
         with:
           schema: https://json.schemastore.org/github-workflow.json
           files: .github/workflows/*.yml
       - name: Validate .prettierrc.json
-        uses: dsanders11/json-schema-validate-action@f04ef3bca791388d2bd9ff3a50b27d1b2572158e # v2.1.0
+        uses: dsanders11/json-schema-validate-action@84d2b7a85aed7c0c3323b764e6f10bfa59d5c17b # v2.2.0
         with:
           schema: https://json.schemastore.org/prettierrc.json
           files: .prettierrc.json
