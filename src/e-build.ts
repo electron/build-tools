@@ -48,7 +48,7 @@ async function runGNGen(config: SanitizedConfig): Promise<void> {
   fs.writeFileSync(argsFile, gnArgs, { encoding: 'utf8' });
   const execArgs = ['gen', `out/${config.gen.out}`];
   const execOpts = { cwd: path.resolve(config.root, 'src') };
-  await depot.spawn(config, gnPath, execArgs, execOpts);
+  await depot.spawn(config, gnPath, execArgs, execOpts, 'gn gen failed');
 }
 
 type GenMode = 'on' | 'off' | 'only';
