@@ -40,7 +40,9 @@ function getGNArgs(config: SanitizedConfig): string {
 
 // Exists only while the most recent `e build` in this out dir succeeded. In any
 // other state (a failed or interrupted run, or an out dir that `e build` has
-// never completed in) the next `e build` starts from `gn gen`.
+// never completed in) the next `e build` starts from `gn gen`. A successful
+// `--gen=off` build keeps the stamp but never creates it: it skipped `gn gen`,
+// so it says nothing about a run that failed before it.
 function buildStampFile(config: SanitizedConfig): string {
   return path.resolve(evmConfig.outDir(config), '.e-build-succeeded');
 }
@@ -195,7 +197,9 @@ program
 
       const buildTarget = options.target ?? evmConfig.getDefaultTarget();
       const exitCode = await runNinja(config, buildTarget, ninjaArgs, genMode, lastBuildSucceeded);
-      if (exitCode === 0) fs.writeFileSync(stampFile, '');
+      if (exitCode === 0 && (genMode !== 'off' || lastBuildSucceeded)) {
+        fs.writeFileSync(stampFile, '');
+      }
       process.exit(exitCode);
     } catch (e) {
       fatal(e);

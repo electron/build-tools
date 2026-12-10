@@ -125,7 +125,24 @@ describe('e-build', () => {
       makeNinjaSucceed();
       makeGNGenFail();
       expect(eBuild('--gen=off').exitCode).toStrictEqual(0);
+
+      // that build did not run `gn gen`, so the next one still has to
+      expect(fs.existsSync(buildStamp)).toStrictEqual(false);
+      const result = eBuild();
+      expect(result.exitCode).toStrictEqual(1);
+      expect(result.stderr).toMatch(/gn gen failed/);
+    });
+
+    it('stays skipped after a successful --gen=off build', () => {
+      makeGNGenSucceed();
+      expect(eBuild().exitCode).toStrictEqual(0);
+
+      makeGNGenFail();
+      expect(eBuild('--gen=off').exitCode).toStrictEqual(0);
       expect(fs.existsSync(buildStamp)).toStrictEqual(true);
+
+      // this build would fail if it ran `gn gen` again
+      expect(eBuild().exitCode).toStrictEqual(0);
     });
   });
 });
