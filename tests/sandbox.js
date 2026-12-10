@@ -106,11 +106,6 @@ function eMakeRunner(execOptions) {
       args.push('--gen');
       return o;
     },
-    list_targets: () => {
-      args.push('--list-targets');
-      stdio = 'pipe';
-      return o;
-    },
     run: () => {
       return runSync([cmd, ...args], { ...execOptions, stdio });
     },

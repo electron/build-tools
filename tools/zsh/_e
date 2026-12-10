@@ -55,19 +55,6 @@ function __e_get_configs() {
   __e_configs=("$configs[@]")
 }
 
-declare -a __e_targets=()
-# call `e build --list-targets`, parse out the target names,
-# and store in __e_targets global
-function __e_get_targets() {
-  local -a targets=()
-  e build --list-targets | \
-  sort | \
-  while read -r target; do
-    targets+=($target)
-  done
-  __e_targets=("$targets[@]")
-}
-
 __e_get_cmd_subcommands e
 __e_get_cmd_options e
 declare line
@@ -82,16 +69,6 @@ case $line[1] in
     __e_get_configs
     _arguments -C \
       '1: :($__e_configs)' \
-      '*::arg:->args' \
-    && ret=0
-  ;;
-
-  (build|make)
-    __e_get_targets
-    __e_get_cmd_subcommands e $line[1]
-    __e_get_cmd_options e $line[1]
-    _arguments -C \
-      '1: :("${__e_targets[@]}" $__e_subcommands $__e_options)' \
       '*::arg:->args' \
     && ret=0
   ;;
