@@ -38,6 +38,15 @@ function getGNArgs(config: SanitizedConfig): string {
   return configArgs.join(os.EOL);
 }
 
+// Exists only while the most recent `e build` in this out dir succeeded. In any
+// other state (a failed or interrupted run, or an out dir that `e build` has
+// never completed in) the next `e build` starts from `gn gen`. A successful
+// `--gen=off` build keeps the stamp but never creates it: it skipped `gn gen`,
+// so it says nothing about a run that failed before it.
+function buildStampFile(config: SanitizedConfig): string {
+  return path.resolve(evmConfig.outDir(config), '.e-build-succeeded');
+}
+
 async function runGNGen(config: SanitizedConfig): Promise<void> {
   depot.ensure();
   const gnBasename = os.platform() === 'win32' ? 'gn.bat' : 'gn';
@@ -53,7 +62,11 @@ async function runGNGen(config: SanitizedConfig): Promise<void> {
 
 type GenMode = 'on' | 'off' | 'only';
 
-async function ensureGNGen(config: SanitizedConfig, genMode: GenMode): Promise<void> {
+async function ensureGNGen(
+  config: SanitizedConfig,
+  genMode: GenMode,
+  lastBuildSucceeded: boolean,
+): Promise<void> {
   const buildfile = path.resolve(evmConfig.outDir(config), 'build.ninja');
 
   if (genMode === 'only') return runGNGen(config);
@@ -65,7 +78,7 @@ async function ensureGNGen(config: SanitizedConfig, genMode: GenMode): Promise<v
     return;
   }
 
-  if (!fs.existsSync(buildfile)) return runGNGen(config);
+  if (!lastBuildSucceeded) return runGNGen(config);
   const argsFile = path.resolve(evmConfig.outDir(config), 'args.gn');
   if (!fs.existsSync(argsFile)) return runGNGen(config);
   const contents = fs.readFileSync(argsFile, 'utf8');
@@ -80,6 +93,7 @@ async function runNinja(
   target: string,
   ninjaArgs: string[],
   genMode: GenMode,
+  lastBuildSucceeded: boolean,
 ): Promise<number> {
   ninjaArgs.push('-C', path.join('out', config.gen.out));
 
@@ -105,7 +119,7 @@ async function runNinja(
   ensureMetalToolchain();
 
   depot.ensure();
-  await ensureGNGen(config, genMode);
+  await ensureGNGen(config, genMode, lastBuildSucceeded);
 
   // Using remoteexec means that we need autoninja so that reproxy is started + stopped
   // correctly
@@ -143,7 +157,18 @@ program
   .allowUnknownOption()
   .action(async (ninjaArgs: string[], options: BuildOptions) => {
     try {
+      const genMode = (() => {
+        const fromOption = options.gen as GenMode;
+        if (!['off', 'on', 'only'].includes(fromOption))
+          fatal(`Invalid ${color.cmd('--gen')} value. Expected 'on', 'off', or 'only'.`);
+        return fromOption;
+      })();
+
       const config = evmConfig.current();
+
+      const stampFile = buildStampFile(config);
+      const lastBuildSucceeded = fs.existsSync(stampFile);
+      fs.rmSync(stampFile, { force: true });
 
       reclient.setUsingRemote(options.remote);
 
@@ -164,20 +189,17 @@ program
         ensureSDK();
       }
 
-      const genMode = (() => {
-        const fromOption = options.gen as GenMode;
-        if (!['off', 'on', 'only'].includes(fromOption))
-          fatal(`Invalid ${color.cmd('--gen')} value. Expected 'on', 'off', or 'only'.`);
-        return fromOption;
-      })();
-
       if (genMode === 'only') {
         await runGNGen(config);
+        fs.writeFileSync(stampFile, '');
         return;
       }
 
       const buildTarget = options.target ?? evmConfig.getDefaultTarget();
-      const exitCode = await runNinja(config, buildTarget, ninjaArgs, genMode);
+      const exitCode = await runNinja(config, buildTarget, ninjaArgs, genMode, lastBuildSucceeded);
+      if (exitCode === 0 && (genMode !== 'off' || lastBuildSucceeded)) {
+        fs.writeFileSync(stampFile, '');
+      }
       process.exit(exitCode);
     } catch (e) {
       fatal(e);
