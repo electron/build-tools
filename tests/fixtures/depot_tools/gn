@@ -1,7 +1,11 @@
 #!/bin/sh
 # Minimal stand-in for depot_tools' `gn`, used by tests that aren't
 # exercising the real depot_tools bootstrap (see tests/sandbox.js).
-# Like the real `gn`, it fails when the cwd has no `.gn` dotfile.
+# Like the real `gn`, it fails when the cwd has no `.gn` dotfile. It writes a
+# build.ninja either way, as a failed `gn gen` can leave one behind too.
+if [ "$1" = "gen" ]; then
+  : > "$2/build.ninja"
+fi
 if [ ! -f .gn ]; then
   echo "ERROR Can't find source root." >&2
   exit 1
