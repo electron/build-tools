@@ -1,0 +1,9 @@
+#!/bin/sh
+# Minimal stand-in for depot_tools' `gn`, used by tests that aren't
+# exercising the real depot_tools bootstrap (see tests/sandbox.js).
+# Like the real `gn`, it fails when the cwd has no `.gn` dotfile.
+if [ ! -f .gn ]; then
+  echo "ERROR Can't find source root." >&2
+  exit 1
+fi
+exit 0
